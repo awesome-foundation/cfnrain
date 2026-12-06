@@ -25,6 +25,22 @@ var Cmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		stackName := args[0]
 
+		if waitThenWatch {
+			exists, err := cfn.StackExists(stackName)
+			if err != nil {
+				panic(ui.Errorf(err, "error watching stack '%s'", stackName))
+			}
+
+			if !exists {
+				fmt.Println(console.Yellow(fmt.Sprintf("Warning: stack '%s' does not exist yet. Check the stack name. Waiting for it to appear.", stackName)))
+				spinner.Push("Waiting for stack to be created")
+				if err := cfn.WaitUntilStackExists(stackName); err != nil {
+					panic(ui.Errorf(err, "error watching stack '%s'", stackName))
+				}
+				spinner.Pop()
+			}
+		}
+
 		first := true
 		for {
 			if first {
