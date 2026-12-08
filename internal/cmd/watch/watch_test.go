@@ -91,6 +91,49 @@ func TestWaitForStackThatDoesNotExistYet(t *testing.T) {
 	}
 }
 
+func TestWaitForStackThatSettlesBeforeStatusRead(t *testing.T) {
+	const stackID = "arn:aws:cloudformation:us-east-1:000000000000:stack/test-stack/test-id"
+	describes := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/xml")
+		switch r.Form.Get("Action") {
+		case "DescribeStacks":
+			describes++
+			if describes == 1 {
+				w.WriteHeader(http.StatusBadRequest)
+				fmt.Fprint(w, `<ErrorResponse><Error><Type>Sender</Type><Code>ValidationError</Code><Message>Stack with id test-stack does not exist</Message></Error><RequestId>test</RequestId></ErrorResponse>`)
+				return
+			}
+			fmt.Fprintf(w, `<DescribeStacksResponse><DescribeStacksResult><Stacks><member><StackId>%s</StackId><StackName>test-stack</StackName><StackStatus>CREATE_COMPLETE</StackStatus></member></Stacks></DescribeStacksResult></DescribeStacksResponse>`, stackID)
+		case "DescribeStackResources":
+			fmt.Fprint(w, `<DescribeStackResourcesResponse><DescribeStackResourcesResult><StackResources/></DescribeStackResourcesResult></DescribeStackResourcesResponse>`)
+		case "DescribeChangeSet":
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `<ErrorResponse><Error><Type>Sender</Type><Code>ChangeSetNotFound</Code><Message>not found</Message></Error><RequestId>test</RequestId></ErrorResponse>`)
+		default:
+			t.Errorf("unexpected CloudFormation action %q", r.Form.Get("Action"))
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	configureAWS(t, server.URL)
+
+	if err := watch.Cmd.Flags().Set("wait", "true"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = watch.Cmd.Flags().Set("wait", "false") })
+
+	watch.Cmd.Run(watch.Cmd, []string{"test-stack"})
+
+	if describes != 4 {
+		t.Fatalf("DescribeStacks calls = %d, want 4 (initial lookup, waiter, status, final status)", describes)
+	}
+}
+
 func configureAWS(t *testing.T, endpoint string) {
 	t.Helper()
 	t.Setenv("AWS_ENDPOINT_URL_CLOUDFORMATION", endpoint)

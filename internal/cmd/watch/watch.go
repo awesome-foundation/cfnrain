@@ -24,6 +24,7 @@ var Cmd = &cobra.Command{
 	DisableFlagsInUseLine: true,
 	Run: func(cmd *cobra.Command, args []string) {
 		stackName := args[0]
+		stackAppeared := false
 
 		if waitThenWatch {
 			_, err := cfn.GetStack(stackName)
@@ -37,6 +38,7 @@ var Cmd = &cobra.Command{
 				if err := cfn.WaitUntilStackExists(stackName); err != nil {
 					panic(ui.Errorf(err, "error watching stack '%s'", stackName))
 				}
+				stackAppeared = true
 				spinner.Pop()
 			}
 		}
@@ -54,6 +56,10 @@ var Cmd = &cobra.Command{
 
 			if !cfn.StackHasSettled(stack) {
 				// Stack is changing
+				break
+			}
+			if stackAppeared {
+				// It may have completed between appearing and this status read.
 				break
 			}
 
