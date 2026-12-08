@@ -10,6 +10,7 @@ import (
 	"github.com/awesome-foundation/cfnrain/internal/aws/cfn"
 	"github.com/awesome-foundation/cfnrain/internal/console"
 	"github.com/awesome-foundation/cfnrain/internal/console/spinner"
+	"github.com/aws/aws-sdk-go-v2/service/cloudformation/types"
 	"github.com/spf13/cobra"
 )
 
@@ -25,9 +26,11 @@ var Cmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		stackName := args[0]
 		stackAppeared := false
+		// The status read by the precheck, used as the first observation
+		var precheckStack *types.Stack
 
 		if waitThenWatch {
-			_, err := cfn.GetStack(stackName)
+			stack, err := cfn.GetStack(stackName)
 			if err != nil && !cfn.IsStackNotFound(err) {
 				panic(ui.Errorf(err, "error watching stack '%s'", stackName))
 			}
@@ -40,6 +43,8 @@ var Cmd = &cobra.Command{
 				}
 				stackAppeared = true
 				spinner.Pop()
+			} else {
+				precheckStack = &stack
 			}
 		}
 
@@ -49,9 +54,16 @@ var Cmd = &cobra.Command{
 				spinner.Push("Fetching stack status")
 			}
 
-			stack, err := cfn.GetStack(stackName)
-			if err != nil {
-				panic(ui.Errorf(err, "error watching stack '%s'", stackName))
+			var stack types.Stack
+			if precheckStack != nil {
+				stack = *precheckStack
+				precheckStack = nil
+			} else {
+				var err error
+				stack, err = cfn.GetStack(stackName)
+				if err != nil {
+					panic(ui.Errorf(err, "error watching stack '%s'", stackName))
+				}
 			}
 
 			if !cfn.StackHasSettled(stack) {
