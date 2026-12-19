@@ -72,7 +72,8 @@ func String(input string) (*cft.Template, error) {
 	// yaml.v3 keeps \r line endings in comments, which breaks fmt.
 	// YAML reads CRLF and a lone CR as one line break each, so this keeps values.
 	// UTF-16 input is not valid UTF-8 and is left alone.
-	if utf8.ValidString(input) {
+	validUTF8 := utf8.ValidString(input)
+	if validUTF8 {
 		input = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(input)
 	}
 	var n yaml.Node
@@ -131,7 +132,8 @@ func String(input string) (*cft.Template, error) {
 	explicitNulls(&n)
 	if len(rewritten) > 0 {
 		var repaired yaml.Node
-		if err := yaml.Unmarshal([]byte(strings.Join(lines, "\n")), &repaired); err != nil {
+		repairedInput := strings.Join(lines, "\n")
+		if err := yaml.Unmarshal([]byte(repairedInput), &repaired); err != nil {
 			return Node(&n)
 		}
 		// Restore empty values, then check that the repair changed only comments.
@@ -149,10 +151,85 @@ func String(input string) (*cft.Template, error) {
 		restoreNulls(&repaired)
 		if sameParsedValues(&n, &repaired) {
 			n = repaired
+			input = repairedInput
+		} else {
+			lines = strings.Split(input, "\n")
 		}
 	}
 
+	if validUTF8 && strings.Contains(input, "#") {
+		// yaml.v3 counts NEL, LS and PS as line breaks too. Only normalize
+		// the source used for comment lookup, never the scalar values.
+		if strings.ContainsAny(input, "\u0085\u2028\u2029") {
+			source := strings.NewReplacer("\u0085", "\n", "\u2028", "\n", "\u2029", "\n").Replace(input)
+			lines = strings.Split(source, "\n")
+		}
+		// Node columns count characters. Decode each candidate line once,
+		// even when it contains many nested or adjacent mappings.
+		source := make([][]rune, len(lines))
+		for i, line := range lines {
+			if strings.Contains(line, "{") {
+				source[i] = []rune(strings.TrimPrefix(line, "\uFEFF"))
+			}
+		}
+		restoreOpeningComments(&n, source)
+	}
 	return Node(&n)
+}
+
+// yaml.v3 drops comments just after a flow mapping's opening brace.
+// Keep them above the property so the mapping can change to block style.
+func restoreOpeningComments(n *yaml.Node, lines [][]rune) {
+	for i, child := range n.Content {
+		restoreOpeningComments(child, lines)
+		if n.Kind != yaml.MappingNode || i%2 == 0 || child.Kind != yaml.MappingNode || child.Style&yaml.FlowStyle == 0 {
+			continue
+		}
+		if comment := openingComment(child, lines); comment != "" {
+			key := n.Content[i-1]
+			if key.LineComment != "" {
+				comment = key.LineComment + "\n" + comment
+				key.LineComment = ""
+			}
+			if key.HeadComment != "" {
+				comment = key.HeadComment + "\n" + comment
+			}
+			key.HeadComment = comment
+		}
+	}
+}
+
+// A mapping can start with an anchor or tag on a line before the brace.
+func openingComment(n *yaml.Node, lines [][]rune) string {
+	for i := n.Line - 1; i >= 0 && i < len(lines); i++ {
+		line := lines[i]
+		if len(line) == 0 {
+			continue
+		}
+		if i == n.Line-1 {
+			if n.Column < 1 || n.Column > len(line) {
+				return ""
+			}
+			line = line[n.Column-1:]
+		}
+		for pos, r := range line {
+			if r == '#' {
+				break
+			}
+			if r != '{' {
+				continue
+			}
+			pos++
+			for pos < len(line) && (line[pos] == ' ' || line[pos] == '\t') {
+				pos++
+			}
+			if pos < len(line) && line[pos] == '#' {
+				return string(line[pos:])
+			}
+			return ""
+		}
+	}
+	return ""
 }
 
 // sameParsedValues checks structure and scalar text before accepting a comment repair.
