@@ -516,6 +516,14 @@ func DeleteChangeSet(stackName, changeSetName string) error {
 	return err
 }
 
+// IsStackNotFound reports whether err is the error DescribeStacks returns for a stack that does not exist
+func IsStackNotFound(err error) bool {
+	var apiErr smithy.APIError
+	return errors.As(err, &apiErr) &&
+		apiErr.ErrorCode() == "ValidationError" &&
+		strings.Contains(apiErr.ErrorMessage(), "does not exist")
+}
+
 // WaitUntilStackExists pauses execution until the named stack exists
 func WaitUntilStackExists(stackName string) error {
 	for {
@@ -527,8 +535,7 @@ func WaitUntilStackExists(stackName string) error {
 			break
 		}
 
-		var apiErr = &smithy.GenericAPIError{}
-		if !errors.As(err, &apiErr) {
+		if !IsStackNotFound(err) {
 			return err
 		}
 
