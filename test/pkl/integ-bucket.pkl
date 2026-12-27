@@ -1,0 +1,18 @@
+/// The integration tests package this template and lint the result. They do not deploy it.
+amends "@cfn/template.pkl"
+import "@cfn/aws/s3/bucket.pkl"
+import "./modules/bucket-policy.pkl" as bucketpolicy
+
+local contentBucketName = "cfnrain-integ-pkl"
+
+local policy = new bucketpolicy {
+    PolicyBucketName = contentBucketName
+    LogicalId = "Content"
+}
+
+Resources {
+    ["ContentBucket"] = new bucket.Bucket {
+        BucketName = contentBucketName
+    }
+    ...policy.Resources
+}

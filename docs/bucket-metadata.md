@@ -82,5 +82,3 @@ When `EmptyOnDelete` is `true`, `cfnrain rm` asks for confirmation and then dele
 
 !!! warning "Templates run code"
     `RunBefore` and `RunAfter` run programs from your computer. See [Templates can run code](concepts/packaging.md#templates-can-run-code).
-
-A complete example with modules is in [`test/webapp`](https://github.com/awesome-foundation/cfnrain/tree/main/test/webapp).

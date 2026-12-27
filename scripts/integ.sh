@@ -17,4 +17,4 @@ export INTEG_OUT="${INTEG_OUT:-integ-out}"
 ./scripts/integ-aws.sh
 
 # Make sure the packaged modules and Pkl templates lint
-cfn-lint "$INTEG_OUT/webapp.yaml" "$INTEG_OUT/webapp-pkl.yaml"
+cfn-lint "$INTEG_OUT/modules.yaml" "$INTEG_OUT/pkl.yaml"

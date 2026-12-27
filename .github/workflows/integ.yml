@@ -358,4 +358,4 @@ jobs:
           CFN_LINT_VERSION: 1.57.2
         run: |
           pip install "cfn-lint==${CFN_LINT_VERSION}"
-          cfn-lint integ-out/webapp.yaml integ-out/webapp-pkl.yaml
+          cfn-lint integ-out/modules.yaml integ-out/pkl.yaml
