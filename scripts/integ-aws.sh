@@ -574,7 +574,7 @@ fi
 
 # The packaged modules and Pkl templates are linted in a credential-free job.
 # Never place raw templates in the artifact directory, even on partial failure.
-./cfnrain pkg --experimental test/webapp/webapp.yaml > "$WORK_DIR/webapp.yaml"
-python3 scripts/integ-redact.py --template < "$WORK_DIR/webapp.yaml" > "$INTEG_OUT/webapp.yaml"
-./cfnrain pkg test/webapp/webapp.pkl > "$WORK_DIR/webapp-pkl.yaml"
-python3 scripts/integ-redact.py --template < "$WORK_DIR/webapp-pkl.yaml" > "$INTEG_OUT/webapp-pkl.yaml"
+./cfnrain pkg test/templates/integ-modules.yaml > "$WORK_DIR/modules.yaml"
+python3 scripts/integ-redact.py --template < "$WORK_DIR/modules.yaml" > "$INTEG_OUT/modules.yaml"
+./cfnrain pkg test/pkl/integ-bucket.pkl > "$WORK_DIR/pkl.yaml"
+python3 scripts/integ-redact.py --template < "$WORK_DIR/pkl.yaml" > "$INTEG_OUT/pkl.yaml"

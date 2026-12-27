@@ -1,0 +1,57 @@
+Description: Packages the released modules together. The integration tests lint the result and do not deploy it.
+
+Parameters:
+
+  AppName:
+    Type: String
+    Default: cfnrain-integ-modules
+
+Modules:
+
+  Site:
+    Source: ../../modules/static-site.yaml
+    Properties:
+      AppName: !Ref AppName
+
+  Cognito:
+    Source: ../../modules/cognito.yaml
+    Properties:
+      AppName: !Ref AppName
+      CallbackURL: !Sub "https://${SiteDistribution.DomainName}/index.html"
+    Overrides:
+      UserPool:
+        DependsOn: SiteDistribution
+
+  Rest:
+    Source: ../../modules/rest-api.yaml
+    Properties:
+      AppName: !Ref AppName
+      UserPoolArn: !GetAtt CognitoUserPool.Arn
+    Overrides:
+      ApiDeployment:
+        DependsOn:
+          - ItemsGet
+          - ItemsOptions
+
+  Items:
+    Source: ../../modules/api-resource.yaml
+    Properties:
+      Name: !Sub ${AppName}-items
+      RestApi: !Ref RestApi
+      RestApiDeployment: !Ref RestApiDeployment
+      BuildScript: testcommand.sh
+      CodePath: lambda-src/handler.py
+      ResourcePath: items
+      AuthorizerId: !Ref RestApiAuthorizer
+    Overrides:
+      Handler:
+        Properties:
+          Environment:
+            Variables:
+              TABLE_NAME: !Ref DataTable
+
+  Data:
+    Source: ../../modules/simple-table.yaml
+    Properties:
+      TableName: !Sub ${AppName}-items
+      LambdaRole: !Ref ItemsHandlerRole
