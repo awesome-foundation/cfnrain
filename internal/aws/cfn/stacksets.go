@@ -183,7 +183,7 @@ func DeleteStackSetInstances(stackSetName string, accounts []string, regions []s
 	fmt.Printf("Submitted DELETE instances operation with ID: %s\n", *res.OperationId)
 	spinner.Resume()
 	if wait {
-		err := WaitUntilStackSetOperationCompleted(*res.OperationId, stackSetName)
+		err := WaitUntilStackSetOperationCompleted(*res.OperationId, stackSetName, callas)
 		if err != nil {
 			return err
 		}
@@ -314,7 +314,7 @@ func UpdateStackSet(conf StackSetConfig, instanceConf StackSetInstancesConfig, w
 	}
 
 	if wait {
-		err = WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName)
+		err = WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName, conf.CallAs)
 	}
 	return err
 }
@@ -360,7 +360,7 @@ func AddStackSetInstances(conf StackSetConfig, instanceConf StackSetInstancesCon
 	}
 
 	if wait {
-		err = WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName)
+		err = WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName, conf.CallAs)
 	}
 	return err
 }
@@ -388,7 +388,7 @@ func CreateStackSetInstances(conf StackSetInstancesConfig, wait bool) error {
 	spinner.Resume()
 
 	if wait {
-		err := WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName)
+		err := WaitUntilStackSetOperationCompleted(*res.OperationId, conf.StackSetName, conf.CallAs)
 		if err != nil {
 			return err
 		}
@@ -397,15 +397,16 @@ func CreateStackSetInstances(conf StackSetInstancesConfig, wait bool) error {
 	return err
 }
 
-func WaitUntilStackSetOperationCompleted(operationId string, stacksetName string) error {
+func WaitUntilStackSetOperationCompleted(operationId string, stacksetName string, callAs types.CallAs) error {
 	var operation *cloudformation.DescribeStackSetOperationOutput
 	var err error
 	for {
 		operation, err = getClient().DescribeStackSetOperation(context.Background(), &cloudformation.DescribeStackSetOperationInput{
 			OperationId:  &operationId,
 			StackSetName: &stacksetName,
+			CallAs:       callAs,
 		})
-		if err != nil || operation == nil ||
+		if err != nil || operation == nil || operation.StackSetOperation == nil ||
 			operation.StackSetOperation.Status == types.StackSetOperationStatusStopped ||
 			operation.StackSetOperation.Status == types.StackSetOperationStatusSucceeded ||
 			operation.StackSetOperation.Status == types.StackSetOperationStatusFailed {
@@ -414,7 +415,7 @@ func WaitUntilStackSetOperationCompleted(operationId string, stacksetName string
 
 		time.Sleep(time.Second * WaitPeriodInSeconds)
 	}
-	if err == nil && operation != nil {
+	if err == nil && operation != nil && operation.StackSetOperation != nil {
 		spinner.Pause()
 		fmt.Printf("Stack set operation resulted with state: %s\n", operation.StackSetOperation.Status)
 		spinner.Resume()
