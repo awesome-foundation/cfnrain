@@ -9,7 +9,7 @@ import (
 
 const usageTemplate = `Usage:{{if .Runnable}}
   <cyan>{{.UseLine}}</>{{end}}{{if .HasAvailableSubCommands}}
-  <cyan>{{.CommandPath}}</> [<gray>command</>]{{end}}{{if gt (len .Aliases) 0}}
+  <cyan>{{.CommandPath}}</> [command]{{end}}{{if gt (len .Aliases) 0}}
 
 Aliases: {{.NameAndAliases}}{{end}}{{if .HasExample}}
 
